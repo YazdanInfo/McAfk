@@ -32,6 +32,13 @@ const markConnectionLost = (info, client, status, error) => {
     info.healthAlert = null;
   }
   if (!client) return;
+  // Same as destroyBot: let mineflayer run its 'end' cleanup (the physics
+  // plugin's 50 ms interval) before the strip below removes that listener,
+  // or it ticks forever on a dead bot. info.status is already 'offline'/'error'
+  // here, so the app's own 'end' handler returns early instead of reconnecting
+  // (and re-entering this function from the natural-'end' path is a no-op:
+  // the interval is already cleared and the handler returns early).
+  try { client.emit('end', 'connection-lost'); } catch (_) {}
   try { client.removeAllListeners(); } catch (_) {}
   try { client.on('error', () => {}); } catch (_) {}
   try { client.end(); } catch (_) {}
@@ -55,7 +62,22 @@ const destroyBot = info => {
     try {
       client.quit();
     } catch (_) {}
+    // Mineflayer's physics plugin runs a 50 ms interval that is only cleared on
+    // the bot's 'end' event — and the strip below removes that cleanup listener,
+    // so the interval would tick forever on a dead bot (a slow CPU/memory leak,
+    // and it holds a test runner open after the suite finishes). Fire 'end' once
+    // first, with the status parked so the app's own 'end' handler — which
+    // reconnects online/connecting bots — returns early instead of reconnecting.
+    const prevStatus = info.status;
+    info.status = 'offline';
+    try { client.emit('end', 'destroyed'); } catch (_) {}
+    info.status = prevStatus;
     client.removeAllListeners();
+    // A late error from the still-connecting socket must have somewhere to go:
+    // without an 'error' listener the bot re-throws it and the whole manager dies
+    // (2026-12-02: an ETIMEDOUT from a dead server killed the process this way).
+    // Same sink markConnectionLost() leaves behind.
+    try { client.on('error', () => {}); } catch (_) {}
   }
 };
 
@@ -66,10 +88,24 @@ const friendlyError = (error, info) => {
   if (code === 'ENOTFOUND') return `Host not found: ${error.hostname || info.host}`;
   if (code === 'EAI_AGAIN') return 'DNS lookup failed temporarily — try again';
   if (code === 'ETIMEDOUT') return 'Timed out — server may be offline';
+  if (code === 'EHOSTUNREACH' || code === 'ENETUNREACH') return 'Host unreachable — server may be offline';
   if (/unsupported protocol version/i.test(error?.message || '')) {
     return 'Unsupported protocol version — choose a compatible client version';
   }
   return error?.message || 'Unknown connection error';
+};
+
+// Network errors that mean the server itself cannot be reached (as opposed to a
+// login/kick/protocol problem). AggregateError from net.connect (several A records)
+// carries the code on the outside; check the inner errors too.
+const CONNECTION_FAILURE_CODES = new Set([
+  'ETIMEDOUT', 'ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH', 'ECONNRESET',
+]);
+const isConnectionFailure = error => {
+  if (!error) return false;
+  if (CONNECTION_FAILURE_CODES.has(error.code)) return true;
+  if (Array.isArray(error.errors)) return error.errors.some(e => CONNECTION_FAILURE_CODES.has(e?.code));
+  return false;
 };
 
 // ---------------------------------------------------------------------------
@@ -192,6 +228,29 @@ const stopAfterKick = (info, client, kind, message) => {
       `<p>I stopped retrying: repeated join attempts can make this worse. ${fix}, then press <b>Reconnect</b>.</p>${rFooter('Stopped')}`,
       `${esc(title)}\n<code>${esc(message)}</code>\nI stopped retrying. ${fix}, then press Reconnect.`,
       styleKeyboard(new InlineKeyboard().text('🟡 Reconnect', `reconnect:${info.id}`)), alertOpts(info, 'ban')).catch(() => {});
+  }
+  saveData();
+};
+
+// A server that cannot be reached at all: park the bot instead of retrying on a
+// timer forever (each attempt re-opens a connection to a dead host). Same shape as
+// stopAfterKick — the user brings it back with Reconnect once the server is up.
+// 'deadserver' is not a quiet-hours kind, so this is always audible like a ban.
+const parkDeadServer = (info, client, error) => {
+  info.autoReconnect = false;
+  clearTimeout(info.reconnectTimer);
+  info.reconnectTimer = null;
+  markConnectionLost(info, client, 'error',
+    `Server unreachable (${info.host}:${info.port}): ${friendlyError(error, info)} — parked until you press Reconnect`);
+  console.error(`[DEAD-SERVER] ${info.name} (${info.host}:${info.port}): ${friendlyError(error, info)} — parked`);
+  if (info.chatId) {
+    rSend(info.chatId,
+      `<h4>🔴 ${esc(info.name)}: server unreachable</h4>` +
+      `<blockquote expandable><code>${esc(info.host)}:${esc(String(info.port))}</code> — ${esc(friendlyError(error, info))}</blockquote>` +
+      `<p>I stopped retrying: the server is not answering at all. Press <b>Reconnect</b> once it is back up.</p>${rFooter('Stopped')}`,
+      `🔴 <b>${esc(info.name)}</b>: server unreachable (<code>${esc(info.host)}:${esc(String(info.port))}</code> — ${esc(friendlyError(error, info))}). ` +
+      `Stopped retrying. Press Reconnect once it is back up.`,
+      styleKeyboard(new InlineKeyboard().text('🟡 Reconnect', `reconnect:${info.id}`)), alertOpts(info, 'deadserver')).catch(() => {});
   }
   saveData();
 };
@@ -597,6 +656,13 @@ const connectBot = current => {
   });
 
   mcBot.on('error', error => {
+    // A bot that never got in and hit a dead server: park it (like a ban/whitelist
+    // kick) instead of retrying on a timer — the server is not answering at all.
+    // A bot that WAS online and then errored keeps the old behaviour (a transient drop).
+    if (current.status === 'connecting' && isConnectionFailure(error)) {
+      parkDeadServer(current, mcBot, error);
+      return;
+    }
     markConnectionLost(current, mcBot, 'error', friendlyError(error, current));
     if (current.chatId) {
       notifyRich(current.chatId,
@@ -737,7 +803,8 @@ const connectBot = current => {
   saveData();
 };
 
-Object.assign(R, { normalizeHost, privateAddress, checkHostAllowed, hostResolver, markConnectionLost, destroyBot, friendlyError, pingServer, looksOffline, refreshServerStatus,
+Object.assign(R, { normalizeHost, privateAddress, checkHostAllowed, hostResolver, markConnectionLost, destroyBot, friendlyError, isConnectionFailure,
+  parkDeadServer, pingServer, looksOffline, refreshServerStatus,
   serverStatusList, handleServerOffline, classifyKick, stopAfterKick, retryAfterKick, handleThrottle,
   viewDistanceFor, idleViewTick, joinQueues, joinResolver, joinKeyCache, resolveJoinKey, joinEntryLive,
   pumpJoinQueue, queueJoin, joinWaiting, LOBBY_MODES, handleLobby, scheduleReconnect, spawnBot, connectBot });

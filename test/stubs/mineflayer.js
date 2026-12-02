@@ -10,6 +10,9 @@ class FakeMc extends EventEmitter {
     this.options = options;
     this.username = options.username;
     this._client = new EventEmitter();
+    // Like real mineflayer (lib/loader.js): a socket error on the underlying
+    // client is re-emitted on the bot. Tests drive late errors via _client.
+    this._client.on('error', err => this.emit('error', err));
     this.health = 20;
     this.food = 20;
     this.entity = null;

@@ -32,9 +32,9 @@ const R = require('./src/registry');
 const { S } = R;
 const { ALLOWED_USER_IDS, BOT_COMMANDS, CFG, DATA, HEALTH_FILE, IDLE_VIEW_DISTANCE, IS_TEST, RUN_MARKER,
   VIEW_DISTANCE, accessMode, alertOpts, announceRestart, applyQuietArgs, bootResumed, bootRunState, bot,
-  botLimitCheck, botLimitLine, chatStates, classifyKick, clearRunMarker, digestSubs, handleThrottle, heartbeat, heartbeatLine,
-  heartbeatTick, idleViewTick, inScheduleWindow, isQuietNow, isUserAllowed, joinKeyCache, joinQueues, joinResolver,
-  loadData, announceLoad, loadLine, loadSample, localParts, makePausedBot, mcBots, notify, notifyRich, ownedBots, parseIdleViewDistance, parseTz,
+  botLimitCheck, botLimitLine, chatStates, classifyKick, clearRunMarker, destroyBot, digestSubs, handleThrottle, heartbeat, heartbeatLine,
+  heartbeatTick, idleViewTick, inScheduleWindow, installProcessHandlers, isConnectionFailure, isQuietNow, isUserAllowed, joinKeyCache, joinQueues, joinResolver,
+  loadData, announceLoad, loadLine, loadSample, localParts, makePausedBot, mcBots, nonFatalUncaught, notify, notifyRich, ownedBots, parseIdleViewDistance, parseTz,
   parseViewDistance, parseViewInput, persistNow, quietLine, quietPrefs, quietView, rSend, resumeBots,
   scheduleReconnect, scheduleTick, sendDigest, serverAiConfig, settingsText, spawnBot, startHeartbeat, statusView,
   stopAllBots, viewDistanceFor, wantsOnline, watchEvent, watchlists, checkHostAllowed, hostResolver, normalizeHost, privateAddress } = R;
@@ -49,6 +49,7 @@ if (IS_TEST) {
     viewDistanceFor, parseViewDistance, VIEW_DISTANCE, scheduleTick, joinResolver, joinKeyCache, bootRunState, announceRestart, clearRunMarker, RUN_MARKER, HEALTH_FILE,
     loadSample, loadLine, announceLoad, memLine: R.memLine, resumeBots, bootResumed, wantsOnline, isUserAllowed, botLimitCheck, botLimitLine, parseViewInput,
     idleViewTick, parseIdleViewDistance, IDLE_VIEW_DISTANCE, settingsText, ownedBots, stopAllBots, accessMode, chatStates, checkHostAllowed, hostResolver, normalizeHost, privateAddress,
+    isConnectionFailure, destroyBot, nonFatalUncaught, installProcessHandlers,
     setLastTelegramOkAt: ms => { S.lastTelegramOkAt = ms; },
     setShuttingDown: value => { S.shuttingDown = Boolean(value); },
   };

@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const https = require('https');
-const { CFG, DATA_DIR, IS_TEST, bot, destroyBot, flushForwardsNow, getBot, mcBots, notifyRich, ownedBots, persistNow,
+const { CFG, DATA_DIR, IS_TEST, bot, destroyBot, flushForwardsNow, getBot, isConnectionFailure, mcBots, notifyRich, ownedBots, persistNow,
   rFooter, safeJsonParse, saveData, spawnBot, tgTime, uptime, utcText, wantsOnline } = R;
 
 // ---------------------------------------------------------------------------
@@ -250,19 +250,28 @@ const shutdown = async (signal, exitCode = 0) => {
   process.exit(exitCode);
 };
 
+// Which uncaught exceptions the manager survives instead of shutting down for.
+// Stream-teardown noise (as before) AND network connection failures from a
+// Minecraft socket (2026-12-02: an ETIMEDOUT from a dead server killed the whole
+// manager because it escaped the per-bot handling). ONLY errors of this class are
+// swallowed — anything else still shuts the process down cleanly, so a real bug
+// can never hide behind this net.
+const nonFatalUncaught = error => {
+  const msg = String(error?.message || '');
+  return msg.includes('destroy is not a function') ||
+    msg.includes('dest.destroy') ||
+    error?.code === 'ERR_STREAM_DESTROYED' ||
+    isConnectionFailure(error);
+};
+
 const installProcessHandlers = () => {
   process.once('SIGINT', () => { void shutdown('SIGINT'); });
   process.once('SIGTERM', () => { void shutdown('SIGTERM'); });
 
   process.on('uncaughtException', error => {
     console.error('[UNCAUGHT]', error?.message || error);
-    const msg = String(error?.message || '');
-    if (
-      msg.includes('destroy is not a function') ||
-      msg.includes('dest.destroy') ||
-      error?.code === 'ERR_STREAM_DESTROYED'
-    ) {
-      console.error('[UNCAUGHT] Non-fatal stream error — continuing…');
+    if (nonFatalUncaught(error)) {
+      console.error('[UNCAUGHT] Non-fatal error — continuing…');
       return;
     }
     void shutdown('uncaughtException', 1); // non-zero so Restart=on-failure / Docker restart policies kick in
@@ -346,5 +355,5 @@ const BOT_COMMANDS = [
 
 Object.assign(R, { HEARTBEAT_URL, heartbeat, HEALTH_FILE, writeHealthFile, RUN_MARKER, writeRunMarker,
   clearRunMarker, bootRunState, announceRestart, telegramHealthy, requestHeartbeat, setHeartbeatState, heartbeatTick,
-  startHeartbeat, heartbeatLine, bootResumed, resumeBots, stopAllBots, shutdown, installProcessHandlers,
+  startHeartbeat, heartbeatLine, bootResumed, resumeBots, stopAllBots, shutdown, installProcessHandlers, nonFatalUncaught,
   inScheduleWindow, scheduleTick, BOT_COMMANDS });
