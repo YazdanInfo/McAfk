@@ -1,4 +1,4 @@
-# McAfk — Usage guide
+# McAfk - Usage guide
 
 Commands, forwarding, settings, limits and scaling for McAfk. Setup lives in the [README](README.md).
 
@@ -15,7 +15,7 @@ Commands, forwarding, settings, limits and scaling for McAfk. Setup lives in the
 - [Auto-resume after a restart](#auto-resume-after-a-restart)
 - [Server checks and kicks](#server-checks-and-kicks)
 - [/status](#status)
-- [/quiet — quiet hours](#quiet--quiet-hours)
+- [/quiet - quiet hours](#quiet---quiet-hours)
 - [Resource use](#resource-use)
 - [on a bigger machine](#on-a-bigger-machine)
 - [Schedule loop](#schedule-loop)
@@ -42,7 +42,7 @@ Moves your bot in a given direction.
 **Response:**
 ```
 ✅ Walk complete!
-🤖 Yazdanbot — walked 2.0 blocks
+🤖 Yazdanbot - walked 2.0 blocks
 ```
 
 > Directions: `forward`, `back`, `left`, `right`
@@ -67,18 +67,18 @@ Steps = blocks (0.1–100), seconds = 5–86400. Offline bots skip runs until re
 
 `/settings [bot]` opens a toggle menu (inline buttons) for a bot:
 
-- 🍗 **Auto-eat** — eats food from inventory when hungry.
-- 💀 **Auto-respawn** — respawns automatically on death.
-- ❤️ **Health alerts** — one Telegram message per damage episode, edited in place as you take more hits, plus a separate death message with the cause when detectable.
-- 🎲 **Idle randomizer** — small random look/jump/sneak every so often, so the bot looks less like a script.
-- 🛏 **Auto-sleep** — finds and uses a nearby bed at night.
+- 🍗 **Auto-eat** - eats food from inventory when hungry.
+- 💀 **Auto-respawn** - respawns automatically on death.
+- ❤️ **Health alerts** - one Telegram message per damage episode, edited in place as you take more hits, plus a separate death message with the cause when detectable.
+- 🎲 **Idle randomizer** - small random look/jump/sneak every so often, so the bot looks less like a script.
+- 🛏 **Auto-sleep** - finds and uses a nearby bed at night.
 
 All default to on except auto-sleep.
 
 The same menu also has **👀 Proximity**, **🌍 View distance** and **🕐 Schedule** buttons: tap one, then send the value (`20` / `off`, `8` / `off`, or `22-6` / `off`) as a normal message.
 `/settings all` (or **⚙️ Settings (All Bots)** in the bot list) applies a toggle to every bot you own at once. 🟡 means the bots currently differ; tapping turns it on for all, and tapping again turns it off for all.
 
-### `/watch` — player watchlist
+### `/watch` - player watchlist
 
 `/watch` opens the list (🟢 online now / ⚫ not seen). `/watch add Notch Herobrine`, `/watch remove Notch`, or use the ➕ / 🗑 buttons. When a watched player joins or leaves a server where one of your bots is online, you get an alert in the chat where that bot was added. Several bots on the same server alert only once. Max 30 names.
 
@@ -101,12 +101,12 @@ Up to 20 rules per bot; the first matching trigger wins.
 
 ### `/where` and `/inventory`
 
-`/where` — coordinates, dimension, gamemode, difficulty, health and food, plus stats since the last connect (copy-coords button).
-`/deaths` — the last 10 deaths with time, cause and **where the bot died** (coordinates + dimension, and where it respawned), with copy buttons, plus an expandable **inventory at death** (stacks merged, armor included).
-`/inventory` — stacked items and equipment.
+`/where` - coordinates, dimension, gamemode, difficulty, health and food, plus stats since the last connect (copy-coords button).
+`/deaths` - the last 10 deaths with time, cause and **where the bot died** (coordinates + dimension, and where it respawned), with copy buttons, plus an expandable **inventory at death** (stacks merged, armor included).
+`/inventory` - stacked items and equipment.
 Without a bot name these show a bot picker; the same views are buttons in each bot's menu.
 
-### `/ai` — AI answers to server chat
+### `/ai` - AI answers to server chat
 
 Lets a bot answer in-game chat through an LLM, using the **owner's own API key**.
 
@@ -123,7 +123,7 @@ Lets a bot answer in-game chat through an LLM, using the **owner's own API key**
 - The model is told to admit being a bot if someone sincerely asks. Check that the server you join allows bots.
 - `mode all` sends every chat line to your provider and costs more; start with `mention`.
 
-### `/keys` — your own API keys (private chat only)
+### `/keys` - your own API keys (private chat only)
 
 `/keys` opens a wizard: **Add key** → pick the provider → paste the key → pick the model. The bot deletes your message, encrypts the key, sends one tiny test request, and saves it as your active key. You can store up to 5 keys and switch with **🔀 Use**, re-check with **🧪 Test**, or remove with **🗑**. The active key is used by the AI chat of all your bots.
 
@@ -145,7 +145,7 @@ Optional server-wide fallback key for users without their own: `ANTHROPIC_API_KE
 
 ### Reconnecting
 
-Each bot retries with backoff up to 10 attempts, then goes into a slower persistent retry (every 5 minutes) so a long server outage still self-heals without manual intervention — unless a `/schedule` window says it should be off right now.
+Each bot retries with backoff up to 10 attempts, then goes into a slower persistent retry (every 5 minutes) so a long server outage still self-heals without manual intervention - unless a `/schedule` window says it should be off right now.
 
 ### `/echo`
 
@@ -163,7 +163,7 @@ Sends a message to Minecraft chat.
 ✅ Echo sent! → yazdanbot
 💬 hi guys
 🤖 Delivered to 1 bot(s)
-⚫ 2 offline — skipped
+⚫ 2 offline - skipped
 ```
 
 > If no bot is specified, the message is sent from all online bots.
@@ -172,7 +172,7 @@ Sends a message to Minecraft chat.
 
 ## Usage
 
-### Private chat — managing bots
+### Private chat - managing bots
 
 Send `/start` to your bot to open the main menu.
 
@@ -182,7 +182,7 @@ Send `/start` to your bot to open the main menu.
 | 📋 Bots | Lists all registered bots with status |
 | ℹ️ Help & Guide | Full usage guide |
 
-**Adding a bot** — after pressing **Add Bot**, send one of:
+**Adding a bot** - after pressing **Add Bot**, send one of:
 
 ```
 name  ip  port  [version]
@@ -199,7 +199,7 @@ Alex  mc.example.com 25565 1.8.9
 **Supported versions** (anything mineflayer supports):
 `1.21.4` `1.20.4` `1.19.4` `1.16.5` `1.12.2` `1.8.9` `1.7.10`
 
-### Group chat — forwarding Minecraft chat
+### Group chat - forwarding Minecraft chat
 
 1. Add your bot to a Telegram group.
 2. In the group, send:
@@ -212,14 +212,14 @@ Alex  mc.example.com 25565 1.8.9
 
 **`/forward`** (private chat) opens the manager with two buttons:
 
-- **📡 Forwards** — every destination with 🟢 (forwarding) / 🔴 (paused). Tap one to turn it on/off, choose which bots it receives, send a test message, or remove it. Destinations that kick the bot are paused automatically.
-- **➕ New Forward** — wizard: pick a group/channel from your own chat list (or *This chat* / enter an `@username` / ID), then choose the bots.
+- **📡 Forwards** - every destination with 🟢 (forwarding) / 🔴 (paused). Tap one to turn it on/off, choose which bots it receives, send a test message, or remove it. Destinations that kick the bot are paused automatically.
+- **➕ New Forward** - wizard: pick a group/channel from your own chat list (or *This chat* / enter an `@username` / ID), then choose the bots.
 
 Each destination also has:
 
-- **🎚 Filter** — *Everything*, *Chat + deaths* or *Chat only* (tap to cycle).
-- **🎮 Two-way** (groups/private only) — messages **you** write there are said in the game by one of the selected bots. `@BotName text` picks the bot; text starting with `/` is never relayed (use `/echo` for commands). Needs *Group Privacy* turned off for the bot in @BotFather (or admin rights) to see group messages. Over 256 characters is rejected.
-- **Batching** — lines are collected and sent as one message (at most one message per ~3.5 s per destination) so busy servers don't hit Telegram's rate limit; `retry_after` is honoured.
+- **🎚 Filter** - *Everything*, *Chat + deaths* or *Chat only* (tap to cycle).
+- **🎮 Two-way** (groups/private only) - messages **you** write there are said in the game by one of the selected bots. `@BotName text` picks the bot; text starting with `/` is never relayed (use `/echo` for commands). Needs *Group Privacy* turned off for the bot in @BotFather (or admin rights) to see group messages. Over 256 characters is rejected.
+- **Batching** - lines are collected and sent as one message (at most one message per ~3.5 s per destination) so busy servers don't hit Telegram's rate limit; `retry_after` is honoured.
 
 In a group, `/forward` adds that group instantly (and links to the manager).
 
@@ -342,7 +342,7 @@ Manager uptime, memory, runtime, your bots, forwards (and queued lines), server 
 
 ---
 
-## `/quiet` — quiet hours
+## `/quiet` - quiet hours
 
 Alerts at 3 a.m. are noise. `/quiet 23-7` (whole hours, wraps midnight) makes the chatty ones arrive **silently** (Telegram's `disable_notification`: delivered, no sound) during that window, per user. Set your timezone once with `/quiet tz Asia/Baku` (or `UTC+4`, `UTC-5:30`); without it the window follows the server's clock, and the panel warns you. `/quiet off` / `/quiet on` or the panel button switch it, and the panel is also on the main menu.
 

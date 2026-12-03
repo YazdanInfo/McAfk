@@ -30,25 +30,25 @@ A Node.js Telegram bot that connects offline (cracked-auth) player bots to Minec
 - [Warning](#warning)
 - [License](#license)
 
-Full usage guide — commands, forwarding, limits, scaling: [USAGE.md](USAGE.md)
+Full usage guide - commands, forwarding, limits, scaling: [USAGE.md](USAGE.md)
 
 ---
 
 ## Telegram Interface
 
-**Main Menu** — send `/start` to see the menu:
+**Main Menu** - send `/start` to see the menu:
 
 ![Main Menu](/Images/telegram-menu.png)
 
-**Adding a Bot** — press **Add Bot** and enter the connection details:
+**Adding a Bot** - press **Add Bot** and enter the connection details:
 
 ![Add Bot Flow](/Images/add-bot-demo.png)
 
-**Chat Forwarding** — Minecraft chat appears in your Telegram group:
+**Chat Forwarding** - Minecraft chat appears in your Telegram group:
 
 ![Chat Forwarding](/Images/chat-forward.png)
 
-**`/walk` command** — make the bot move:
+**`/walk` command** - make the bot move:
 
 ![Walking](/Images/walk.gif)
 
@@ -57,20 +57,20 @@ Full usage guide — commands, forwarding, limits, scaling: [USAGE.md](USAGE.md)
 ## Features
 
 - **Fake player connections** to any cracked (offline-auth) Minecraft server
-- **Multi-bot management** — add, disconnect, reconnect, and remove bots at any time
-- **ViaVersion / ViaBackwards / ViaRewind support** — connect with any client version to any server version
+- **Multi-bot management** - add, disconnect, reconnect, and remove bots at any time
+- **ViaVersion / ViaBackwards / ViaRewind support** - connect with any client version to any server version
 - **Auto-reconnect** with exponential backoff (5s → 10s → 20s → 40s → 60s)
-- **Chat forwarding** — pipe Minecraft server chat to Telegram groups in real time
-- **Inline keyboard UI** — everything is controlled through Telegram buttons, no slash commands needed in private chat
-- **Detailed status** — uptime, server address, version, and last error per bot
-- **In-game messaging** — send messages to Minecraft chat with `/echo`
-- **Bot movement** — move bots in all four directions with `/walk`, repeat it on a timer with `/auto`
-- **Per-bot settings** — auto-eat, auto-respawn, health and death alerts, idle randomizer, auto-sleep, proximity alert, schedule window, view distance, lobby guard, stuck alert
-- **Alerts and history** — damage/death alerts with cause and coordinates, `/where`, `/deaths`, `/inventory`, hourly digest, player watchlist, `/quiet` hours
-- **Forward manager** — per-destination filters, chosen bots, batching, optional two-way relay (see `/forward`)
-- **Optional AI chat** — a bot can answer in-game chat with the owner's own, encrypted API key
-- **Unattended operation** — auto-resume after a restart, crash-loop guard, join queue per server, bot limits, closed-by-default access, backups of `userdata.json`, heartbeat, `/status` with CPU/memory/load
-- **Deployment files** — systemd units, Dockerfile, docker-compose, GitHub Actions, and a test suite (`npm test`)
+- **Chat forwarding** - pipe Minecraft server chat to Telegram groups in real time
+- **Inline keyboard UI** - everything is controlled through Telegram buttons, no slash commands needed in private chat
+- **Detailed status** - uptime, server address, version, and last error per bot
+- **In-game messaging** - send messages to Minecraft chat with `/echo`
+- **Bot movement** - move bots in all four directions with `/walk`, repeat it on a timer with `/auto`
+- **Per-bot settings** - auto-eat, auto-respawn, health and death alerts, idle randomizer, auto-sleep, proximity alert, schedule window, view distance, lobby guard, stuck alert
+- **Alerts and history** - damage/death alerts with cause and coordinates, `/where`, `/deaths`, `/inventory`, hourly digest, player watchlist, `/quiet` hours
+- **Forward manager** - per-destination filters, chosen bots, batching, optional two-way relay (see `/forward`)
+- **Optional AI chat** - a bot can answer in-game chat with the owner's own, encrypted API key
+- **Unattended operation** - auto-resume after a restart, crash-loop guard, join queue per server, bot limits, closed-by-default access, backups of `userdata.json`, heartbeat, `/status` with CPU/memory/load
+- **Deployment files** - systemd units, Dockerfile, docker-compose, GitHub Actions, and a test suite (`npm test`)
 
 ---
 
@@ -164,4 +164,4 @@ You should see:
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT - see [LICENSE](LICENSE).
