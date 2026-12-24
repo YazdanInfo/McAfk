@@ -4,7 +4,7 @@ const R = require('./registry');
 const { InlineKeyboard } = require('grammy');
 const { CFG, IDLE_VIEW_DISTANCE, QUIET_DEFAULT_WINDOW, VIEW_DISTANCE, bot, botUsername, chatStates, esc, forwardMap,
   fwdEntry, fwdPairs, isQuietNow, joinWaiting, localParts, ownedBots, parseTz, quietPrefs, rFooter, rSend, rTable,
-  saveData, styledText, watchlists } = R;
+  saveData, styledText, threadOf, watchlists } = R;
 
 // ---------------------------------------------------------------------------
 // WATCHLIST — /watch: join/leave alerts for specific players
@@ -270,6 +270,7 @@ const quickAddGroupForward = async ctx => {
   const chatId = String(ctx.chat.id);
   const owned = ownedBots(userId, ctx.chat.id, ctx.from.username);
   let entry = fwdEntry(userId, chatId);
+  const threadId = threadOf(ctx); // /forward inside a topic forwards into that topic
   let headline;
   if (!entry) {
     if (fwdPairs(userId).length >= CFG.FORWARD_MAX) {
@@ -285,6 +286,7 @@ const quickAddGroupForward = async ctx => {
       lastError: null,
       filter: 'all',
       twoWay: false,
+      threadId,
     };
     forwardMap.get(key).set(chatId, entry);
     saveData();
@@ -292,9 +294,11 @@ const quickAddGroupForward = async ctx => {
   } else if (!entry.active) {
     entry.active = true;
     entry.lastError = null;
+    entry.threadId = threadId;
     saveData();
     headline = '🟢 Forwarding resumed';
   } else {
+    if (entry.threadId !== threadId) { entry.threadId = threadId; saveData(); } // re-running /forward in another topic moves it
     headline = '📡 Already forwarding';
   }
   const online = owned.filter(info => info.status === 'online').length;

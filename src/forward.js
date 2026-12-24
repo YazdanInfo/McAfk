@@ -107,7 +107,7 @@ const flushForward = async (entry, buf) => {
     for (let i = 0; i < chunks.length; i += 1) {
       const body = `${i === 0 && skipped ? `…${skipped} older line(s) skipped\n` : ''}${renderFwdLines(chunks[i])}`;
       try {
-        await bot.api.sendMessage(buf.chatId, body);
+        await bot.api.sendMessage(buf.chatId, body, entry.threadId ? { message_thread_id: entry.threadId } : undefined);
       } catch (error) {
         const reason = richErrorText(error);
         const retry = Number(error?.parameters?.retry_after);
@@ -148,7 +148,7 @@ const flushForwardsNow = async () => {
       for (let i = 0; i < chunks.length; i += 1) {
         const body = `${i === 0 && skipped ? `…${skipped} older line(s) skipped\n` : ''}${renderFwdLines(chunks[i])}`;
         try {
-          await bot.api.sendMessage(buf.chatId, body);
+          await bot.api.sendMessage(buf.chatId, body, entry.threadId ? { message_thread_id: entry.threadId } : undefined);
         } catch (_) {
           return; // best effort: no retries while shutting down
         }
@@ -339,7 +339,7 @@ const fwdTestMessage = () => ({
 });
 
 // Validates the destination (exists, user belongs to it, bot can post), then stores it as an active forward.
-const addFwdDestination = async (userId, target) => {
+const addFwdDestination = async (userId, target, threadId = null) => {
   const key = String(userId);
   let chat;
   try {
@@ -361,11 +361,15 @@ const addFwdDestination = async (userId, target) => {
       return { ok: false, reason: 'notmember' };
     }
   }
-  if (fwdEntry(userId, chatId)) return { ok: true, chatId, existed: true };
+  const existing = fwdEntry(userId, chatId);
+  if (existing) {
+    if (threadId && existing.threadId !== threadId) { existing.threadId = threadId; saveData(); }
+    return { ok: true, chatId, existed: true };
+  }
   if (fwdPairs(userId).length >= CFG.FORWARD_MAX) return { ok: false, reason: 'limit' };
   const test = fwdTestMessage();
   try {
-    await rSend(chat.id, test.rich, test.legacy);
+    await rSend(chat.id, test.rich, test.legacy, undefined, threadId ? { message_thread_id: threadId } : {});
   } catch (error) {
     return { ok: false, reason: 'send', detail: richErrorText(error) };
   }
@@ -379,6 +383,7 @@ const addFwdDestination = async (userId, target) => {
     lastError: null,
     filter: 'all',
     twoWay: false,
+    threadId: threadId || null,
   });
   saveData();
   return { ok: true, chatId };
@@ -482,7 +487,7 @@ async function handleFwdCallback(ctx, data, edit, answer) {
   if (action === 'x') {
     const test = fwdTestMessage();
     try {
-      await rSend(Number(target), test.rich, test.legacy);
+      await rSend(Number(target), test.rich, test.legacy, undefined, entry.threadId ? { message_thread_id: entry.threadId } : {});
       return answer('🧪 Test sent');
     } catch (error) {
       return answer(`❌ ${richErrorText(error)}`.slice(0, 180));
@@ -590,6 +595,7 @@ async function relayTwoWay(ctx, text) {
   if (!ctx.from || !text || text.startsWith('/')) return; // never turn Telegram text into game commands
   const entry = fwdEntry(ctx.from.id, ctx.chat.id);
   if (!entry || !entry.active || !entry.twoWay || entry.type === 'channel') return;
+  if (entry.threadId && ctx.message?.message_thread_id !== entry.threadId) return; // only the forward's topic talks to the game
   const pool = ownedBots(ctx.from.id, ctx.chat.id, ctx.from.username)
     .filter(info => !entry.bots || entry.bots.includes(String(info.id)));
   if (!pool.length) return;

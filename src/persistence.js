@@ -204,6 +204,7 @@ const persistNow = () => {
       lastError: entry.lastError || null,
       filter: entry.filter || 'all',
       twoWay: Boolean(entry.twoWay),
+      threadId: Number.isInteger(entry.threadId) && entry.threadId > 0 ? entry.threadId : null,
     }))])),
     digests: Object.fromEntries([...digestSubs]),
     watch: Object.fromEntries([...watchlists]),
@@ -238,6 +239,7 @@ const normalizeFwdEntry = (raw, chatId) => ({
   lastError: raw?.lastError ? String(raw.lastError).slice(0, 120) : null,
   filter: ['all', 'chat_deaths', 'chat'].includes(raw?.filter) ? raw.filter : 'all',
   twoWay: raw?.type !== 'channel' && Boolean(raw?.twoWay),
+  threadId: Number.isInteger(raw?.threadId) && raw.threadId > 0 ? raw.threadId : null,
 });
 
 const migrateForwardKey = (key, bots) => {
