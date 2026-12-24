@@ -57,31 +57,19 @@ Full usage guide - commands, forwarding, limits, scaling: [USAGE.md](USAGE.md)
 ## Features
 
 - **Fake player connections** to any cracked (offline-auth) Minecraft server
-
 - **Multi-bot management** - add, disconnect, reconnect, and remove bots at any time
-
+- **ViaVersion / ViaBackwards / ViaRewind support** - connect with any client version to any server version
 - **Auto-reconnect** with exponential backoff (5s → 10s → 20s → 40s → 60s)
-
 - **Chat forwarding** - pipe Minecraft server chat to Telegram groups in real time
-
-- **Inline keyboard UI** - everything is controlled through Telegram buttons,less slash commands needed
-
+- **Inline keyboard UI** - everything is controlled through Telegram buttons, no slash commands needed in private chat
 - **Detailed status** - uptime, server address, version, and last error per bot
-
 - **In-game messaging** - send messages to Minecraft chat with `/echo`
-
 - **Bot movement** - move bots in all four directions with `/walk`, repeat it on a timer with `/auto`
-
 - **Per-bot settings** - auto-eat, auto-respawn, health and death alerts, idle randomizer, auto-sleep, proximity alert, schedule window, view distance, lobby guard, stuck alert
-
 - **Alerts and history** - damage/death alerts with cause and coordinates, `/where`, `/deaths`, `/inventory`, hourly digest, player watchlist, `/quiet` hours
-
 - **Forward manager** - per-destination filters, chosen bots, batching, optional two-way relay (see `/forward`)
-
 - **Optional AI chat** - a bot can answer in-game chat with the owner's own, encrypted API key
-
 - **Unattended operation** - auto-resume after a restart, crash-loop guard, join queue per server, bot limits, closed-by-default access, backups of `userdata.db`, heartbeat, `/status` with CPU/memory/load
-
 - **Deployment files** - systemd units, Dockerfile, docker-compose, GitHub Actions, and a test suite (`npm test`)
 
 ---
@@ -167,7 +155,7 @@ You should see:
 
 ## Warning
 
-**For educational purposes only.**
+**Use at your own risk.**
 
 - Do not use this on servers you don't own or have permission to test on.
 - Using this may violate a server's Terms of Service and risk a ban. Check the relevant TOS before using.
