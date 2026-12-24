@@ -34,7 +34,7 @@
     "minecraft-protocol": "^1.47.0"
   },
   "engines": {
-    "node": ">=22.5",
-    "bun": ">=1.0"
+    "node": ">=22.13",
+    "bun": ">=1.4"
   }
 }

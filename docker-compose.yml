@@ -6,7 +6,7 @@ services:
     environment:
       DATA_DIR: /data
     volumes:
-      - mcafk-data:/data           # back this volume up (userdata.json + .keysecret together)
+      - mcafk-data:/data           # back this volume up (userdata.db + .keysecret together)
     # mem_limit: 512m               # optional hard memory cap (see README → Resource use)
     stop_grace_period: 15s         # time to flush queued forwards and save before SIGKILL
 volumes:

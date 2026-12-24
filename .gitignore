@@ -7,6 +7,12 @@ node_modules/
 .env.*.local
 
 # Runtime data created by the bot
+userdata.db
+userdata.db-journal
+userdata.db-wal
+userdata.db-shm
+userdata.db.bak*
+userdata.db.corrupt-*
 userdata.json
 userdata.json.tmp
 userdata.json.bak*

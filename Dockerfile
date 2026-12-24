@@ -5,7 +5,7 @@ COPY package.json package-lock.json* ./
 RUN if [ -f package-lock.json ]; then npm ci --omit=dev --no-audit --no-fund; else npm install --omit=dev --no-audit --no-fund; fi
 COPY index.js ./
 COPY src ./src
-# userdata.json, its backups and .keysecret live in the /data volume
+# userdata.db, its backups and .keysecret live in the /data volume
 ENV NODE_ENV=production DATA_DIR=/data
 RUN mkdir -p /data && chown node:node /data
 VOLUME /data

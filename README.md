@@ -78,8 +78,8 @@ Full usage guide - commands, forwarding, limits, scaling: [USAGE.md](USAGE.md)
 
 | Requirement | Version |
 |---|---|
-| Node.js | ≥ 22 |
-| Bun (if used) | ≥ 1.0 |
+| Node.js | ≥ 22.13 |
+| Bun (if used) | ≥ 1.4 |
 | npm | ≥ 9 |
 
 ---
@@ -143,13 +143,13 @@ You should see:
 - **systemd:** `deploy/mcafk.service` (install steps are in the file). The process exits `0` on a clean stop and `1` on a crash, so `Restart=on-failure` restarts only crashes.
 - **Several managers on one machine:** `deploy/mcafk@.service` (see [on a bigger machine](USAGE.md#on-a-bigger-machine)).
 - **Docker:** `docker compose up -d --build` (see `docker-compose.yml`; data lives in the `/data` volume via `DATA_DIR`).
-- Plain Node: `node --env-file=.env index.js` (Node 22+), or export the variables yourself.
+- Plain Node: `node --env-file=.env index.js` (Node 22.13+), or export the variables yourself.
 
 ---
 
 ## Tests
 
-`npm test` (Node 22+). What is covered, the integration test and CI are in [USAGE.md](USAGE.md#tests).
+`npm test` (Node 22.13+). What is covered, the integration test and CI are in [USAGE.md](USAGE.md#tests).
 
 ---
 
