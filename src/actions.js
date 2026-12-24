@@ -111,6 +111,10 @@ async function handleEcho(ctx, afterCmd) {
 const WALK_DIRECTIONS = ['forward', 'back', 'backward', 'left', 'right'];
 
 // Walks one bot `blocks` blocks in `direction`. Always resolves (never rejects).
+// The control state is re-asserted while walking (a single set can be lost to a physics
+// reset / respawn / server correction, leaving the bot standing until the timeout), the
+// distance is horizontal only (falling must not count as walking), and a bot that makes
+// no progress for a second pulses jump to clear a lip or step it is caught on.
 const walkBot = (info, direction, blocks) => new Promise(resolve => {
   const client = info.mcBot;
   if (!client?.entity) {
@@ -122,22 +126,26 @@ const walkBot = (info, direction, blocks) => new Promise(resolve => {
   const startPos = client.entity.position.clone();
   let done = false;
   let timeoutId = null;
+  let tickId = null;
+  let jumpOffId = null;
+  let best = 0;
+  let lastProgressAt = Date.now();
   info.walking = (info.walking || 0) + 1;
 
   const travelled = () => {
     const pos = client.entity?.position;
     if (!pos) return 0;
-    const dx = pos.x - startPos.x;
-    const dy = pos.y - startPos.y;
-    const dz = pos.z - startPos.z;
-    return Math.sqrt(dx * dx + dy * dy + dz * dz);
+    return Math.hypot(pos.x - startPos.x, pos.z - startPos.z);
   };
 
   const finish = timedOut => {
     if (done) return;
     done = true;
     clearTimeout(timeoutId);
+    clearInterval(tickId);
+    clearTimeout(jumpOffId);
     try { client.setControlState(control, false); } catch (_) {}
+    try { client.setControlState('jump', false); } catch (_) {}
     try { client.removeListener('move', onMove); } catch (_) {}
     info.walking = Math.max(0, (info.walking || 1) - 1);
     const dist = travelled();
@@ -154,13 +162,29 @@ const walkBot = (info, direction, blocks) => new Promise(resolve => {
     if (travelled() >= blocks) finish(false);
   }
 
+  const tick = () => {
+    if (done) return;
+    try { client.setControlState(control, true); } catch (_) {}
+    const dist = travelled();
+    if (dist >= blocks) { finish(false); return; }
+    if (dist > best + 0.05) { best = dist; lastProgressAt = Date.now(); return; }
+    if (Date.now() - lastProgressAt >= 1000) {
+      lastProgressAt = Date.now(); // one pulse per second at most
+      try { client.setControlState('jump', true); } catch (_) {}
+      clearTimeout(jumpOffId);
+      jumpOffId = setTimeout(() => { try { client.setControlState('jump', false); } catch (_) {} }, 250);
+    }
+  };
+
   try {
+    client.setControlState('sneak', false); // a stuck sneak from the idle randomizer crawls
     client.setControlState(control, true);
     client.on('move', onMove);
   } catch (_) {
     finish(true);
     return;
   }
+  tickId = setInterval(tick, 250);
   timeoutId = setTimeout(() => finish(true), Math.min(blocks * 5000, 30000));
 });
 
