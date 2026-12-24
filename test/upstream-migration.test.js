@@ -6,7 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { loadApp } = require('./helpers');
+const { loadApp, readData, writeBots } = require('./helpers');
 
 // The id function of the original index.js (FNV-1a over "name:host:port"), copied here as the reference.
 const upstreamHashId = input => {
@@ -51,8 +51,8 @@ test('a data file from the original single-file version loads, keeps ids and for
     assert.deepEqual([...dests.keys()].sort(), ['-1001234567890', '700']);
     for (const entry of dests.values()) assert.equal(entry.active, true, 'plain chat ids become active forwards');
 
-    const rewritten = JSON.parse(fs.readFileSync(path.join(dir, 'userdata.json'), 'utf8'));
-    assert.equal(rewritten.meta.version, 5, 'rewritten in the current format');
+    const rewritten = readData(dir);
+    assert.equal(rewritten.meta.version, 5, 'migrated into userdata.db in the current format');
     assert.equal(rewritten.bots.length, 2);
   } finally { t.cleanup(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

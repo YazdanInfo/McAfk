@@ -62,4 +62,20 @@ const loadApp = (env = {}, dataDir = null) => {
   return { app, mineflayer, protocol, flush, addBot, cleanup, dir, created: mineflayer.created, sent: app.bot.sent };
 };
 
-module.exports = { loadApp };
+const { DatabaseSync } = require('node:sqlite');
+const readData = dir => {
+  const db = new DatabaseSync(path.join(dir, 'userdata.db'), { readOnly: true });
+  try {
+    const meta = Object.fromEntries(db.prepare('SELECT * FROM meta').all().map(r => [r.key, JSON.parse(r.value)]));
+    const bots = db.prepare('SELECT data FROM bots').all().map(r => JSON.parse(r.data));
+    return { meta, bots };
+  } finally { db.close(); }
+};
+const writeBots = (dir, bots) => {
+  const db = new DatabaseSync(path.join(dir, 'userdata.db'));
+  try {
+    const st = db.prepare('UPDATE bots SET data = ? WHERE id = ?');
+    for (const b of bots) st.run(JSON.stringify(b), String(b.id));
+  } finally { db.close(); }
+};
+module.exports = { loadApp, readData, writeBots };

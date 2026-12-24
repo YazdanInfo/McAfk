@@ -3,7 +3,7 @@ const { test, describe, beforeEach, afterEach, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { loadApp } = require('./helpers');
+const { loadApp, readData, writeBots } = require('./helpers');
 
 const NOW = Date.UTC(2026, 9, 3, 12, 0, 0);
 const MIN = 60 * 1000;
@@ -55,7 +55,7 @@ describe('crash-loop guard for auto-resume', () => {
     const t = setup([NOW - 8 * MIN, NOW - 4 * MIN]);
     boot(t);
     t.app.persistNow();
-    const saved = JSON.parse(fs.readFileSync(path.join(t.dir, 'userdata.json'), 'utf8')).bots;
+    const saved = readData(t.dir).bots;
     assert.deepEqual(saved.map(b => b.paused), [false, false]);
 
     // fixed: stopped cleanly (marker deleted), started again

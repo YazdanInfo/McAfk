@@ -204,7 +204,8 @@ describe('/quiet command and persistence', () => {
 
   test('a corrupt saved entry cannot mute everything', () => {
     const t = loadApp();
-    require('fs').writeFileSync(t.app.DATA, JSON.stringify({ meta: { version: 5 }, bots: [], quiet: {
+    require('fs').rmSync(t.app.DATA, { force: true });
+    require('fs').writeFileSync(t.app.DATA_JSON, JSON.stringify({ meta: { version: 5 }, bots: [], quiet: {
       7: { on: true, start: 5, end: 5, tz: 'UTC+00:00' },
       8: { on: true, start: 99, end: -1, tz: 'nope' },
       abc: { on: true, start: 1, end: 2 },

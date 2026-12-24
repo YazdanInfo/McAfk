@@ -3,9 +3,9 @@ const { test, describe, beforeEach, afterEach, mock } = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { loadApp } = require('./helpers');
+const { loadApp, readData, writeBots } = require('./helpers');
 
-const saved = t => JSON.parse(fs.readFileSync(path.join(t.dir, 'userdata.json'), 'utf8')).bots;
+const saved = t => readData(t.dir).bots;
 
 describe('auto-resume after a restart', () => {
   let first;
@@ -59,10 +59,9 @@ describe('auto-resume after a restart', () => {
   test('files from before v15 (every bot saved as paused) stay paused once', () => {
     first.addBot('A');
     first.app.persistNow();
-    const file = path.join(first.dir, 'userdata.json');
-    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const data = readData(first.dir);
     for (const record of data.bots) { record.paused = true; }
-    fs.writeFileSync(file, JSON.stringify(data));
+    writeBots(first.dir, data.bots);
     const t = restart();
     assert.equal(t.app.resumeBots(), 0);
   });
@@ -136,9 +135,9 @@ describe('auto-resume after a restart', () => {
     first.addBot('B');
     first.addBot('C');
     first.app.persistNow();
-    const data = JSON.parse(fs.readFileSync(path.join(first.dir, 'userdata.json'), 'utf8'));
+    const data = readData(first.dir);
     data.bots[2].paused = true;
-    fs.writeFileSync(path.join(first.dir, 'userdata.json'), JSON.stringify(data));
+    writeBots(first.dir, data.bots);
     const t = restart();
     fs.writeFileSync(t.app.RUN_MARKER, '{}');
     t.app.resumeBots();
