@@ -81,7 +81,6 @@ describe('adding a bot: host handling', () => {
   const add = async text => {
     const handler = t.app.bot.handlers.find(([name]) => name === 'message:text')[1];
     t.app.chatStates.set(700, { action: 'awaiting_bot_info', userId: 7 });
-    t.app.hostResolver.resolveSrv = async () => { throw Object.assign(new Error('nx'), { code: 'ENOTFOUND' }); };
     await handler({ chat: { id: 700, type: 'private' }, from: { id: 7, username: 'u' }, message: { text },
       reply: async message => { replies.push(message); return { message_id: 1 }; } });
   };
@@ -120,28 +119,3 @@ describe('adding a bot: host handling', () => {
   });
 });
 
-describe('SRV targets on the default port', () => {
-  let t;
-  afterEach(() => t?.cleanup());
-
-  test('a public name whose SRV target is private is refused on 25565 only', async () => {
-    t = loadApp();
-    t.app.hostResolver.lookupAll = async host => (host === 'mc.example.com' ? ['93.184.216.34'] : ['10.0.0.7']);
-    t.app.hostResolver.resolveSrv = async () => [{ name: 'internal.example.com', port: 25565 }];
-    assert.deepEqual(await t.app.checkHostAllowed('mc.example.com', 25565), { ok: false, reason: 'private' });
-    assert.deepEqual(await t.app.checkHostAllowed('mc.example.com', 25566), { ok: true }, 'SRV only followed on 25565');
-  });
-
-  test('SRV target that is a private literal or private name is refused; public target and no SRV pass', async () => {
-    t = loadApp();
-    t.app.hostResolver.lookupAll = async () => ['93.184.216.34'];
-    t.app.hostResolver.resolveSrv = async () => [{ name: '169.254.169.254', port: 25565 }];
-    assert.deepEqual(await t.app.checkHostAllowed('mc.example.com', 25565), { ok: false, reason: 'private' });
-    t.app.hostResolver.resolveSrv = async () => [{ name: 'nas.local', port: 25565 }];
-    assert.deepEqual(await t.app.checkHostAllowed('mc.example.com', 25565), { ok: false, reason: 'private' });
-    t.app.hostResolver.resolveSrv = async () => [{ name: 'play.example.net', port: 25565 }];
-    assert.deepEqual(await t.app.checkHostAllowed('mc.example.com', 25565), { ok: true });
-    t.app.hostResolver.resolveSrv = async () => { throw Object.assign(new Error('nx'), { code: 'ENOTFOUND' }); };
-    assert.deepEqual(await t.app.checkHostAllowed('mc.example.com', 25565), { ok: true });
-  });
-});

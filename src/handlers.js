@@ -462,7 +462,7 @@ bot.on('message:text', async ctx => {
     });
   }
 
-  const hostCheck = await checkHostAllowed(host, port);
+  const hostCheck = await checkHostAllowed(host);
   if (!hostCheck.ok) {
     return ctx.reply(hostCheck.reason === 'private'
       ? '❌ That address is private (this machine, a local network or a link-local address). The owner can allow such servers with MC_ALLOW_PRIVATE_HOSTS=1.'

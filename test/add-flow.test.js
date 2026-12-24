@@ -11,10 +11,7 @@ const { loadApp } = require('./helpers');
 // checkHostAllowed then correctly refuses — failing these tests for a reason that has nothing
 // to do with limits or ownership. Stub it to a known public address so they're deterministic
 // regardless of network. (Same pattern as test/hosts.test.js.)
-const stubPublicDns = app => {
-  app.hostResolver.lookupAll = async () => ['93.184.216.34'];
-  app.hostResolver.resolveSrv = async () => { throw Object.assign(new Error('nx'), { code: 'ENOTFOUND' }); };
-};
+const stubPublicDns = app => { app.hostResolver.lookupAll = async () => ['93.184.216.34']; };
 
 describe('adding a bot respects the limits', () => {
   let t;

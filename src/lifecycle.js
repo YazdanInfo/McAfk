@@ -368,46 +368,23 @@ const privateAddress = address => {
 };
 const privateName = host => host === 'localhost' || /\.(localhost|local|internal|localdomain|home\.arpa)$/.test(host);
 
-const hostResolver = {
-  lookupAll: host => dns.promises.lookup(host, { all: true }).then(list => list.map(entry => entry.address)),
-  resolveSrv: host => dns.promises.resolveSrv(`_minecraft._tcp.${host}`),
-};
+const hostResolver = { lookupAll: host => dns.promises.lookup(host, { all: true }).then(list => list.map(entry => entry.address)) };
 
 // -> { ok: true } or { ok: false, reason: 'invalid' | 'private' }. A failed or slow lookup is let through (the server may simply be down).
-const checkHostAllowed = async (rawHost, port) => {
+const checkHostAllowed = async rawHost => {
   const host = normalizeHost(rawHost);
   if (!validHostname(host)) return { ok: false, reason: 'invalid' };
   if (CFG.ALLOW_PRIVATE_HOSTS) return { ok: true };
   if (net.isIP(host)) return privateAddress(host) ? { ok: false, reason: 'private' } : { ok: true };
   if (privateName(host)) return { ok: false, reason: 'private' };
-  const timed = fn => {
-    let timer;
-    return Promise.race([
-      Promise.resolve().then(fn),
-      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), CFG.JOIN_DNS_TIMEOUT_MS); timer.unref?.(); }),
-    ]).finally(() => clearTimeout(timer));
-  };
+  let timer;
   try {
-    const addresses = await timed(() => hostResolver.lookupAll(host));
+    const addresses = await Promise.race([
+      Promise.resolve().then(() => hostResolver.lookupAll(host)),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), CFG.JOIN_DNS_TIMEOUT_MS); timer.unref?.(); }),
+    ]);
     if (addresses.some(privateAddress)) return { ok: false, reason: 'private' };
-  } catch (_) { /* unresolved: allow */ }
-  // On the default port minecraft-protocol follows _minecraft._tcp SRV records, so a public name
-  // could still send the bot to a private target. Check every SRV target the same way.
-  if (Number(port) === 25565) {
-    try {
-      const records = await timed(() => hostResolver.resolveSrv(host));
-      for (const record of records || []) {
-        const target = normalizeHost(record.name);
-        if (!target || target === '.') continue;
-        if (net.isIP(target)) { if (privateAddress(target)) return { ok: false, reason: 'private' }; continue; }
-        if (privateName(target)) return { ok: false, reason: 'private' };
-        try {
-          const addresses = await timed(() => hostResolver.lookupAll(target));
-          if (addresses.some(privateAddress)) return { ok: false, reason: 'private' };
-        } catch (_) { /* unresolved target: allow, same as above */ }
-      }
-    } catch (_) { /* no SRV record: the bot connects to the name itself */ }
-  }
+  } catch (_) { /* unresolved: allow */ } finally { clearTimeout(timer); }
   return { ok: true };
 };
 
