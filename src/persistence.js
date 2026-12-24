@@ -1,10 +1,11 @@
 'use strict';
-// userdata.json: save, load, backups, bot records.
+// userdata.db (node:sqlite): save, load, backups, bot records. Legacy userdata.json is imported once.
 const R = require('./registry');
 const { S } = R;
 const fs = require('fs');
 const path = require('path');
-const { CFG, DATA, DATA_TMP, MAX_KEYS_PER_USER, QUIET_DEFAULT_WINDOW, botIdFor, cleanDim, cleanItems, cleanPos,
+const { DatabaseSync } = require('node:sqlite');
+const { CFG, DATA, DATA_DIR, DATA_JSON, MAX_KEYS_PER_USER, QUIET_DEFAULT_WINDOW, botIdFor, cleanDim, cleanItems, cleanPos,
   digestSubs, forwardMap, mcBots, normUsername, normalizeSettings, parseTz, quietPrefs, safeJsonParse,
   sanitizeKeyStoreRecord, userKeys, watchlists } = R;
 
@@ -47,6 +48,65 @@ const serialiseBot = info => ({
 const backupPath = n => `${DATA}.bak${n}`;
 S.lastBackupAt = null;
 
+const openDb = (file = DATA, readOnly = false) => {
+  if (!readOnly) { try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (_) {} }
+  const db = new DatabaseSync(file, readOnly ? { readOnly: true } : {});
+  db.exec('PRAGMA busy_timeout=5000;');
+  if (!readOnly) {
+    db.exec(`PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL;
+      CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS bots (id TEXT PRIMARY KEY, data TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS forwards (owner TEXT PRIMARY KEY, data TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS digests (user_id TEXT PRIMARY KEY, chat_id TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS watch (user_id TEXT PRIMARY KEY, data TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS quiet (user_id TEXT PRIMARY KEY, data TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS api_keys (user_id TEXT PRIMARY KEY, data TEXT NOT NULL);`);
+    try { fs.chmodSync(file, 0o600); } catch (_) {}
+  }
+  return db;
+};
+
+const readDb = (file = DATA) => {
+  const db = openDb(file, true);
+  try {
+    const rows = t => db.prepare(`SELECT * FROM ${t} ORDER BY rowid`).all(); // table names are fixed literals at every call site
+    const meta = Object.fromEntries(rows('meta').map(r => [r.key, safeJsonParse(r.value, r.value)]));
+    const bots = rows('bots');
+    if (!Object.keys(meta).length && !bots.length && !rows('forwards').length && !rows('api_keys').length) return null;
+    const obj = t => Object.fromEntries(rows(t).map(r => [r.owner ?? r.user_id, safeJsonParse(r.data, null)]));
+    return {
+      meta, bots: bots.map(r => safeJsonParse(r.data, null)).filter(Boolean),
+      forwards: obj('forwards'),
+      digests: Object.fromEntries(rows('digests').map(r => [r.user_id, /^-?\d+$/.test(r.chat_id) ? Number(r.chat_id) : r.chat_id])),
+      watch: obj('watch'), quiet: obj('quiet'),
+      keySalt: meta.keySalt ?? null, apiKeys: obj('api_keys'),
+    };
+  } finally { db.close(); }
+};
+
+const writeDb = data => {
+  const db = openDb();
+  try {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      for (const t of ['meta','bots','forwards','digests','watch','quiet','api_keys']) db.exec(`DELETE FROM ${t}`);
+      const ins = (sql, rows) => { const st = db.prepare(sql); for (const r of rows) st.run(...r); };
+      const j = v => JSON.stringify(v ?? null); // never bind undefined into a NOT NULL column
+      ins('INSERT INTO meta (key, value) VALUES (?,?)', [
+        ['version', JSON.stringify(data.meta.version)], ['updatedAt', JSON.stringify(data.meta.updatedAt)],
+        ['app', JSON.stringify(data.meta.app)], ['keySalt', JSON.stringify(data.keySalt ?? null)]]);
+      ins('INSERT OR REPLACE INTO bots (id, data) VALUES (?,?)', data.bots.map(b => [String(b.id), j(b)]));
+      ins('INSERT OR REPLACE INTO forwards (owner, data) VALUES (?,?)', Object.entries(data.forwards).map(([k,v]) => [String(k), j(v)]));
+      ins('INSERT OR REPLACE INTO digests (user_id, chat_id) VALUES (?,?)', Object.entries(data.digests).map(([k,v]) => [String(k), String(v)]));
+      ins('INSERT OR REPLACE INTO watch (user_id, data) VALUES (?,?)', Object.entries(data.watch).map(([k,v]) => [String(k), j(v)]));
+      ins('INSERT OR REPLACE INTO quiet (user_id, data) VALUES (?,?)', Object.entries(data.quiet).map(([k,v]) => [String(k), j(v)]));
+      ins('INSERT OR REPLACE INTO api_keys (user_id, data) VALUES (?,?)', Object.entries(data.apiKeys).map(([k,v]) => [String(k), j(v)]));
+      db.exec('COMMIT');
+    } catch (e) { try { db.exec('ROLLBACK'); } catch (_) {} throw e; }
+  } finally { db.close(); }
+};
+
+
 const backupInfo = () => {
   let count = 0;
   let newestAt = 0;
@@ -62,11 +122,14 @@ const backupInfo = () => {
 
 const isValidDataFile = file => {
   try {
-    const parsed = safeJsonParse(fs.readFileSync(file, 'utf8'), null);
-    return Boolean(parsed) && typeof parsed === 'object' && !Array.isArray(parsed);
-  } catch (_) {
-    return false;
-  }
+    const db = openDb(file, true);
+    try {
+      if (db.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok') return false;
+      const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(r => r.name);
+      return ['meta','bots','forwards','digests','watch','quiet','api_keys'].every(t => tables.includes(t));
+    }
+    finally { db.close(); }
+  } catch (_) { return false; }
 };
 
 // Keeps the last CFG.BACKUP_KEEP copies, at most one per CFG.BACKUP_INTERVAL_MS. The copy is taken from the file
@@ -87,7 +150,7 @@ const rotateBackups = () => {
   }
 };
 
-// A truncated/unreadable userdata.json must never be silently replaced by an empty one.
+// A corrupt userdata.db must never be silently replaced by an empty one.
 const restoreFromBackupIfCorrupt = () => {
   if (!fs.existsSync(DATA) || isValidDataFile(DATA)) return;
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
@@ -96,11 +159,12 @@ const restoreFromBackupIfCorrupt = () => {
   for (let n = 1; n <= CFG.BACKUP_KEEP; n += 1) {
     if (fs.existsSync(backupPath(n)) && isValidDataFile(backupPath(n))) {
       fs.copyFileSync(backupPath(n), DATA);
-      console.error(`⚠️ userdata.json was unreadable — restored from backup ${n}. The broken file was kept as ${path.basename(kept)}`);
+      console.error(`⚠️ userdata.db was unreadable — restored from backup ${n}. The broken file was kept as ${path.basename(kept)}`);
       return;
     }
   }
-  console.error(`⚠️ userdata.json is unreadable and no valid backup exists. The broken file was kept as ${path.basename(kept)}`);
+  console.error(`⚠️ userdata.db is unreadable and no valid backup exists. The broken file was kept as ${path.basename(kept)}`);
+  try { fs.rmSync(DATA, { force: true }); } catch (_) {} // let legacy JSON import / a fresh db take its place
 };
 
 const persistNow = () => {
@@ -130,21 +194,10 @@ const persistNow = () => {
   };
 
   rotateBackups();
-  try {
-    fs.writeFileSync(DATA_TMP, JSON.stringify(data, null, 2), { encoding: 'utf8', mode: 0o600 });
-    fs.renameSync(DATA_TMP, DATA);
-  } catch (error) {
-    console.error('saveData:', error.message);
-  }
+  try { writeDb(data); } catch (error) { console.error('saveData:', error.message); }
 };
 
-const recoverTempData = () => {
-  if (fs.existsSync(DATA) || !fs.existsSync(DATA_TMP)) return;
-  const recovered = safeJsonParse(fs.readFileSync(DATA_TMP, 'utf8'), null);
-  if (!recovered || typeof recovered !== 'object') return;
-  fs.renameSync(DATA_TMP, DATA);
-  console.log('♻️ Recovered the last complete userdata.json save.');
-};
+const recoverTempData = () => {}; // SQLite transactions replaced the .tmp rename dance
 
 const saveData = () => {
   if (S.loading || S.shuttingDown) return;
@@ -252,18 +305,20 @@ const loadData = () => {
   } catch (error) {
     console.error('userdata backup restore:', error.message);
   }
-  if (!fs.existsSync(DATA)) {
+  const hasDb = fs.existsSync(DATA) && isValidDataFile(DATA);
+  if (!hasDb && !fs.existsSync(DATA_JSON)) {
     persistNow();
     return;
   }
 
   S.loading = true;
   try {
-    const parsed = safeJsonParse(fs.readFileSync(DATA, 'utf8'), null);
-    if (!parsed || typeof parsed !== 'object') throw new Error('invalid JSON root');
+    const parsed = hasDb ? readDb() : safeJsonParse(fs.readFileSync(DATA_JSON, 'utf8'), null);
+    if (!parsed || typeof parsed !== 'object') throw new Error('invalid data root');
+    if (!hasDb) console.log('📦 Importing legacy userdata.json into userdata.db (the JSON file is left untouched).');
 
     const loadedBots = [];
-    let migrated = parsed.meta?.version !== CFG.DATA_VERSION;
+    let migrated = !hasDb || parsed.meta?.version !== CFG.DATA_VERSION;
     for (const record of Array.isArray(parsed.bots) ? parsed.bots : []) {
       if (!record?.name || !record?.host || !record?.port) continue;
       // `paused: false` = it was meant to be running when the process stopped. Files from before v15 recorded every bot as

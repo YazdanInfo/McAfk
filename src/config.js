@@ -173,9 +173,10 @@ if (!TOKEN) {
 
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.resolve(__dirname, '..'); // default: next to index.js
 try { fs.mkdirSync(DATA_DIR, { recursive: true }); } catch (_) {}
-const DATA = path.join(DATA_DIR, 'userdata.json');
+const DATA = path.join(DATA_DIR, 'userdata.db');
+const DATA_JSON = path.join(DATA_DIR, 'userdata.json'); // legacy, imported once then left alone
 const DATA_TMP = `${DATA}.tmp`;
 
 Object.assign(R, { envMs, envCount, VIEW_DISTANCE_DEFAULT, parseViewDistance, VIEW_DISTANCE, parseIdleViewDistance,
   IDLE_VIEW_DISTANCE, CFG, FOOD_ITEMS, DEATH_PATTERN, defaultSettings, normalizeSettings, AUTO_MIN_SECONDS,
-  AUTO_MAX_SECONDS, IS_TEST, TOKEN, DATA_DIR, DATA, DATA_TMP });
+  AUTO_MAX_SECONDS, IS_TEST, TOKEN, DATA_DIR, DATA, DATA_JSON, DATA_TMP });

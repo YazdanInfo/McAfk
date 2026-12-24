@@ -30,7 +30,7 @@ require('./src/handlers');
 require('./src/boot');
 const R = require('./src/registry');
 const { S } = R;
-const { ALLOWED_USER_IDS, BOT_COMMANDS, CFG, DATA, HEALTH_FILE, IDLE_VIEW_DISTANCE, IS_TEST, RUN_MARKER,
+const { ALLOWED_USER_IDS, BOT_COMMANDS, CFG, DATA, DATA_JSON, HEALTH_FILE, IDLE_VIEW_DISTANCE, IS_TEST, RUN_MARKER,
   VIEW_DISTANCE, accessMode, alertOpts, announceRestart, applyQuietArgs, bootResumed, bootRunState, bot,
   botLimitCheck, botLimitLine, chatStates, classifyKick, clearRunMarker, destroyBot, digestSubs, handleThrottle, heartbeat, heartbeatLine,
   heartbeatTick, idleViewTick, inScheduleWindow, installProcessHandlers, isConnectionFailure, isQuietNow, isUserAllowed, joinKeyCache, joinQueues, joinResolver,
@@ -42,7 +42,7 @@ const { ALLOWED_USER_IDS, BOT_COMMANDS, CFG, DATA, HEALTH_FILE, IDLE_VIEW_DISTAN
 if (IS_TEST) {
   // test/ drives these directly with stubbed grammy / mineflayer (see test/helpers.js); nothing is started or polled.
   module.exports = {
-    CFG, bot, mcBots, watchlists, digestSubs, quietPrefs, joinQueues, heartbeat, DATA,
+    CFG, bot, mcBots, watchlists, digestSubs, quietPrefs, joinQueues, heartbeat, DATA, DATA_JSON,
     makePausedBot, spawnBot, scheduleReconnect, classifyKick, handleThrottle, watchEvent, sendDigest,
     isQuietNow, alertOpts, parseTz, localParts, inScheduleWindow, applyQuietArgs, quietView, quietLine,
     statusView, persistNow, loadData, heartbeatTick, heartbeatLine, notify, notifyRich, rSend,

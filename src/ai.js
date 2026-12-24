@@ -247,7 +247,7 @@ const getMasterKey = () => {
     secret = crypto.randomBytes(32).toString('hex');
     try {
       fs.writeFileSync(KEYSECRET_FILE, `${secret}\n`, { mode: 0o600, flag: 'wx' });
-      console.warn(`🔐 Generated ${KEYSECRET_FILE}. Back it up with userdata.json, or set KEY_ENCRYPTION_SECRET instead.`);
+      console.warn(`🔐 Generated ${KEYSECRET_FILE}. Back it up with userdata.db, or set KEY_ENCRYPTION_SECRET instead.`);
     } catch (error) {
       try { secret = fs.readFileSync(KEYSECRET_FILE, 'utf8').trim(); } catch (_) {
         throw new Error(`cannot create key secret: ${error.message}`);
