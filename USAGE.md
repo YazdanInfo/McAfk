@@ -132,10 +132,10 @@ Providers: Anthropic (Claude), OpenAI, OpenRouter, Groq, or **any OpenAI-compati
 **How keys are protected**
 
 - A hash is one-way and could not be used to call the API, so keys are stored with authenticated encryption instead: **AES-256-GCM**, a fresh random IV per key, the owner and key id bound as AAD (a ciphertext cannot be moved to another user), and a master key derived with scrypt.
-- The master secret comes from `KEY_ENCRYPTION_SECRET`. If it is not set, a random one is created once in `.keysecret` (mode 0600) next to `index.js`. **Back up `.keysecret` together with `userdata.json`**; without it saved keys cannot be decrypted and must be re-added.
+- The master secret comes from `KEY_ENCRYPTION_SECRET`. If it is not set, a random one is created once in `.keysecret` (mode 0600) next to `index.js`. **Back up `.keysecret` together with `userdata.db`**; without it saved keys cannot be decrypted and must be re-added.
 - Keys are decrypted only for the moment of a request, never logged, never echoed, and only the last 4 characters are ever shown.
 - Custom URLs must be `https://` and may not point at private, loopback or link-local addresses (checked again when connecting, redirects are not followed). Set `AI_ALLOW_PRIVATE_URLS=1` to allow e.g. a local Ollama.
-- Limits of this design: Telegram messages are not end-to-end encrypted, so the key is visible to Telegram when you send it (the bot deletes it immediately). Encryption at rest protects a leaked `userdata.json` or backup, not someone with root access to the running server. Use a dedicated key with a spend limit.
+- Limits of this design: Telegram messages are not end-to-end encrypted, so the key is visible to Telegram when you send it (the bot deletes it immediately). Encryption at rest protects a leaked `userdata.db` or backup, not someone with root access to the running server. Use a dedicated key with a spend limit.
 
 Optional server-wide fallback key for users without their own: `ANTHROPIC_API_KEY`, or `AI_API_KEY` (+ `AI_BASE_URL`); `AI_MODEL` overrides the model.
 
@@ -275,7 +275,7 @@ src/
 ├── util.js         small formatting and id helpers
 ├── messaging.js    rich messages, quiet hours, ownership and button helpers
 ├── ai.js           AI chat: provider requests, encrypted key store
-├── persistence.js  userdata.json, backups, bot records
+├── persistence.js  userdata.db, backups, bot records
 ├── menus.js        main menu, bot list, manage screens, help
 ├── background.js   auto-eat, proximity, idle randomizer, stuck and health alerts
 ├── lifecycle.js    mineflayer lifecycle, server ping, kicks, join queue, reconnect
@@ -324,7 +324,7 @@ When you add a bot, the host is lower-cased and must be a plain host name or IPv
 
 Bots that were meant to be running when the process stopped (a clean stop, a crash, `kill -9`, an OOM kill or a reboot) reconnect by themselves, one start every `RESUME_SPREAD_MS` (300 ms), and the join queue then keeps `JOIN_GAP_MS` between the logins to one server. Bots you **Disconnect**ed, bots that were banned or not whitelisted, and bots outside their 🕐 schedule window stay as they were (scheduled bots start inside their window as before). `AUTO_RESUME=0` brings back the old "everything stays paused until Reconnect" behaviour. **Crash-loop guard:** if the manager itself did not stop cleanly `RESUME_CRASH_LOOP_STARTS` times (default 3) within 10 minutes, bots are *held*: not logged in again on every restart. Their saved state stays "running", so the next clean start brings them back, or press **Reconnect**; one notice says so. `0` disables the guard. After an unclean stop the restart notice says how many bots are reconnecting.
 
-Upgrade note: a `userdata.json` written by v14 or older recorded every bot as paused at a clean stop, so the **first** restart after upgrading still pauses everything; from the first v15 run on, resume works.
+Upgrade note: a `userdata.db` written by v14 or older recorded every bot as paused at a clean stop, so the **first** restart after upgrading still pauses everything; from the first v15 run on, resume works.
 
 ---
 
@@ -417,4 +417,4 @@ The same health check also touches `DATA_DIR/.health` every minute, with or with
 
 ## Backups
 
-`userdata.json` is saved atomically and a copy of the previous file is kept as `userdata.json.bak1`…`bak3` (at most one per hour). If `userdata.json` ever becomes unreadable at startup, the newest valid backup is restored automatically and the broken file is kept as `userdata.json.corrupt-<time>`. To roll back by hand: stop the bot and `cp userdata.json.bak1 userdata.json`. Back up `.keysecret` together with them (it never changes).
+`userdata.db` is saved atomically and a copy of the previous file is kept as `userdata.db.bak1`…`bak3` (at most one per hour). If `userdata.db` ever becomes unreadable at startup, the newest valid backup is restored automatically and the broken file is kept as `userdata.db.corrupt-<time>`. To roll back by hand: stop the bot and `cp userdata.db.bak1 userdata.db`. Back up `.keysecret` together with them (it never changes).

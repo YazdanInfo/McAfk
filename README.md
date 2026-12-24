@@ -69,7 +69,7 @@ Full usage guide - commands, forwarding, limits, scaling: [USAGE.md](USAGE.md)
 - **Alerts and history** - damage/death alerts with cause and coordinates, `/where`, `/deaths`, `/inventory`, hourly digest, player watchlist, `/quiet` hours
 - **Forward manager** - per-destination filters, chosen bots, batching, optional two-way relay (see `/forward`)
 - **Optional AI chat** - a bot can answer in-game chat with the owner's own, encrypted API key
-- **Unattended operation** - auto-resume after a restart, crash-loop guard, join queue per server, bot limits, closed-by-default access, backups of `userdata.json`, heartbeat, `/status` with CPU/memory/load
+- **Unattended operation** - auto-resume after a restart, crash-loop guard, join queue per server, bot limits, closed-by-default access, backups of `userdata.db`, heartbeat, `/status` with CPU/memory/load
 - **Deployment files** - systemd units, Dockerfile, docker-compose, GitHub Actions, and a test suite (`npm test`)
 
 ---
