@@ -28,6 +28,7 @@ const serialiseBot = info => ({
   userId: info.userId ?? null,
   ownerUsername: info.ownerUsername || null,
   paused: !wantsOnline(info),
+  userStoppedAt: info.userStoppedAt || null, // manual Disconnect on a scheduled bot holds until its window ends, restart included
   createdAt: info.createdAt || new Date().toISOString(),
   autos: [...(info.autos?.values() || [])].map(auto => ({
     action: auto.action,
@@ -120,7 +121,23 @@ const backupInfo = () => {
   return { count, newestAt };
 };
 
+const sidecars = file => [`${file}-journal`, `${file}-wal`, `${file}-shm`];
+const removeSidecars = file => { for (const f of sidecars(file)) { try { fs.rmSync(f, { force: true }); } catch (_) {} } };
+
+// A process killed mid-save leaves a hot -journal next to a perfectly recoverable db. A read-only
+// open cannot roll it back and reports the file as corrupt, so open read-write once first and let
+// SQLite recover. Only when a journal is actually there: a plain validation must not mutate backups.
+const recoverJournal = file => {
+  if (!fs.existsSync(`${file}-journal`) && !fs.existsSync(`${file}-wal`)) return;
+  try {
+    const db = new DatabaseSync(file);
+    try { db.exec('PRAGMA busy_timeout=5000;'); db.prepare('SELECT name FROM sqlite_master LIMIT 1').get(); }
+    finally { db.close(); }
+  } catch (_) { /* genuinely broken: validation below decides */ }
+};
+
 const isValidDataFile = file => {
+  recoverJournal(file);
   try {
     const db = openDb(file, true);
     try {
@@ -158,12 +175,14 @@ const restoreFromBackupIfCorrupt = () => {
   try { fs.copyFileSync(DATA, kept); } catch (_) {}
   for (let n = 1; n <= CFG.BACKUP_KEEP; n += 1) {
     if (fs.existsSync(backupPath(n)) && isValidDataFile(backupPath(n))) {
+      removeSidecars(DATA); // a stale journal must not roll back over the restored copy
       fs.copyFileSync(backupPath(n), DATA);
       console.error(`⚠️ userdata.db was unreadable — restored from backup ${n}. The broken file was kept as ${path.basename(kept)}`);
       return;
     }
   }
   console.error(`⚠️ userdata.db is unreadable and no valid backup exists. The broken file was kept as ${path.basename(kept)}`);
+  removeSidecars(DATA);
   try { fs.rmSync(DATA, { force: true }); } catch (_) {} // let legacy JSON import / a fresh db take its place
 };
 
@@ -229,11 +248,29 @@ const migrateForwardKey = (key, bots) => {
   return owner?.userId != null ? String(owner.userId) : `username:${normUsername(stringKey)}`;
 };
 
+// A manual Disconnect holds until the schedule window ends (boot.js scheduleTick). Persisted as a
+// timestamp so a restart inside the same window keeps holding, but one after the window does not.
+const userStoppedStillHolds = (record, settings, now = new Date()) => {
+  const at = Number(record.userStoppedAt);
+  const schedule = settings?.schedule;
+  if (!schedule || !Number.isFinite(at) || at > now.getTime()) return false;
+  const { start, end } = schedule;
+  if (start === end) return true; // 24h window never ends
+  const hour = now.getHours();
+  const inWindow = start < end ? (hour >= start && hour < end) : (hour >= start || hour < end);
+  if (!inWindow) return false;
+  const windowStart = new Date(now);
+  windowStart.setHours(start, 0, 0, 0);
+  if (start > end && hour < end) windowStart.setDate(windowStart.getDate() - 1); // overnight window began yesterday
+  return at >= windowStart.getTime();
+};
+
 const makePausedBot = (record, { resume = false } = {}) => {
   const name = String(record.name || '');
   const host = String(record.host || '');
   const port = Number(record.port);
   const version = String(record.version || CFG.DEFAULT_VERSION);
+  const settings = normalizeSettings(record.settings);
   const persistedId = String(record.id || '');
   const id = /^\d+$/.test(persistedId)
     ? persistedId
@@ -255,10 +292,12 @@ const makePausedBot = (record, { resume = false } = {}) => {
     error: resume ? 'Resuming after restart…' : 'Paused after restart — press Reconnect to resume',
     resumePending: resume,
     autoReconnect: false,
+    userStopped: userStoppedStillHolds(record, settings),
+    userStoppedAt: userStoppedStillHolds(record, settings) ? Number(record.userStoppedAt) : null,
     reconnectAttempts: 0,
     reconnectTimer: null,
     autos: new Map(),
-    settings: normalizeSettings(record.settings),
+    settings,
     autoReplies: Array.isArray(record.autoReplies)
       ? record.autoReplies
         .filter(r => r && typeof r.trigger === 'string' && typeof r.response === 'string')
@@ -306,6 +345,13 @@ const loadData = () => {
     console.error('userdata backup restore:', error.message);
   }
   const hasDb = fs.existsSync(DATA) && isValidDataFile(DATA);
+  if (!hasDb && fs.existsSync(DATA_JSON)) {
+    const legacy = safeJsonParse(fs.readFileSync(DATA_JSON, 'utf8'), null);
+    if (!legacy || typeof legacy !== 'object') {
+      // Carrying on would create an empty userdata.db and the JSON would never be imported again.
+      throw new Error('userdata.json is unreadable and there is no valid userdata.db. Fix or remove userdata.json, then start again. Nothing was overwritten.');
+    }
+  }
   if (!hasDb && !fs.existsSync(DATA_JSON)) {
     persistNow();
     return;
