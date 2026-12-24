@@ -137,7 +137,7 @@ const defaultSettings = () => ({
   autoEat: true,
   autoRespawn: true,
   healthAlerts: true,
-  idleRandomizer: true,
+  idleRandomizer: false,
   autoSleep: false,
   lobbyGuard: true,
   proximityRadius: null,
