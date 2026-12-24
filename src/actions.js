@@ -188,14 +188,33 @@ const walkBot = (info, direction, blocks) => new Promise(resolve => {
   timeoutId = setTimeout(() => finish(true), Math.min(blocks * 5000, 30000));
 });
 
+// `/walk forward 10` (all bots) or `/walk Steve forward 10` (one bot). Bot names can
+// contain spaces, so match the longest owned name that prefixes the text and leaves a
+// direction behind it, like /echo. Returns { target, direction, blocks }.
+const parseWalk = (owned, afterCmd) => {
+  const text = (afterCmd || '').trim();
+  const sorted = [...owned].sort((a, b) => b.name.length - a.name.length);
+  for (const info of sorted) {
+    const name = info.name;
+    if (!text.toLowerCase().startsWith(name.toLowerCase())) continue;
+    const rest = text.slice(name.length);
+    if (rest && !/^\s/.test(rest)) continue;
+    const args = rest.trim().split(/\s+/).filter(Boolean);
+    if (WALK_DIRECTIONS.includes(args[0]?.toLowerCase())) {
+      return { target: info, direction: args[0].toLowerCase(), blocks: Number.parseFloat(args[1]) };
+    }
+  }
+  const args = text.split(/\s+/).filter(Boolean);
+  return { target: null, direction: args[0]?.toLowerCase(), blocks: Number.parseFloat(args[1]) };
+};
+
 bot.command('walk', async ctx => {
   const sender = normUsername(ctx.from?.username);
   const userId = ctx.from?.id;
   const chatId = ctx.chat.id;
-  const args = ctx.message.text.trim().split(/\s+/).slice(1);
-
-  const direction = args[0]?.toLowerCase();
-  const blocks = Number.parseFloat(args[1]);
+  const owned = ownedBots(userId, chatId, sender);
+  const afterCmd = ctx.message.text.trim().replace(/^\/walk(@\S+)?\s*/i, '');
+  const { target, direction, blocks } = parseWalk(owned, afterCmd);
 
   if (!direction || !WALK_DIRECTIONS.includes(direction)) {
     return ctx.reply(
@@ -203,7 +222,8 @@ bot.command('walk', async ctx => {
       `<code>/walk forward 10</code>\n` +
       `<code>/walk back 5</code>\n` +
       `<code>/walk left 3</code>\n` +
-      `<code>/walk right 7</code>\n\n` +
+      `<code>/walk right 7</code>\n` +
+      `<code>/walk Steve forward 10</code> → specific bot only\n\n` +
       `Directions: <code>forward, back, left, right</code>`,
       { parse_mode: 'HTML' },
     );
@@ -212,10 +232,11 @@ bot.command('walk', async ctx => {
     return ctx.reply('❌ Length must be a number between 0.1 and 100 blocks.', { parse_mode: 'HTML' });
   }
 
-  const owned = ownedBots(userId, chatId, sender);
-  const online = owned.filter(info => info.status === 'online' && info.mcBot);
+  const online = (target ? [target] : owned).filter(info => info.status === 'online' && info.mcBot);
   if (!online.length) {
-    return ctx.reply('⚠️ No online bots. Press 🟢 Reconnect first.', { parse_mode: 'HTML' });
+    return ctx.reply(target
+      ? `⚠️ <b>${esc(target.name)}</b> is offline. Press 🟢 Reconnect first.`
+      : '⚠️ No online bots. Press 🟢 Reconnect first.', { parse_mode: 'HTML' });
   }
 
   const results = await Promise.all(online.map(info => walkBot(info, direction, blocks)));
@@ -441,5 +462,5 @@ bot.command('auto', async ctx => {
   );
 });
 
-Object.assign(R, { handleEcho, WALK_DIRECTIONS, walkBot, autoKey, autoDelayMs, autoIntervalLabel, autoLabel,
+Object.assign(R, { handleEcho, WALK_DIRECTIONS, walkBot, parseWalk, autoKey, autoDelayMs, autoIntervalLabel, autoLabel,
   scheduleAuto, runAuto, startAuto, validAutoSpec, restoreAutos, stopAutos, parseInterval, autoUsage });

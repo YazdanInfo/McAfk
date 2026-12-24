@@ -49,7 +49,7 @@ if (IS_TEST) {
     viewDistanceFor, parseViewDistance, VIEW_DISTANCE, scheduleTick, joinResolver, joinKeyCache, bootRunState, announceRestart, clearRunMarker, RUN_MARKER, HEALTH_FILE,
     loadSample, loadLine, announceLoad, memLine: R.memLine, resumeBots, bootResumed, wantsOnline, isUserAllowed, botLimitCheck, botLimitLine, parseViewInput,
     idleViewTick, parseIdleViewDistance, IDLE_VIEW_DISTANCE, settingsText, ownedBots, stopAllBots, accessMode, chatStates, checkHostAllowed, hostResolver, normalizeHost, privateAddress,
-    isConnectionFailure, destroyBot, walkBot: R.walkBot, forwardMap: R.forwardMap, threadOf: R.threadOf,
+    isConnectionFailure, destroyBot, walkBot: R.walkBot, parseWalk: R.parseWalk, forwardMap: R.forwardMap, threadOf: R.threadOf,
     quickAddGroupForward: R.quickAddGroupForward, relayTwoWay: R.relayTwoWay, sendForward: R.sendForward,
     flushForwardsNow: R.flushForwardsNow, normalizeFwdEntry: R.normalizeFwdEntry, addFwdDestination: R.addFwdDestination, nonFatalUncaught, installProcessHandlers,
     setLastTelegramOkAt: ms => { S.lastTelegramOkAt = ms; },

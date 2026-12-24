@@ -56,3 +56,18 @@ test('walk jumps to clear a lip after a second without progress', async () => {
   assert.equal(result.distance, '2.0');
   t.cleanup();
 });
+
+test('parseWalk picks one bot, names with spaces included', () => {
+  const t = loadApp();
+  const steve = t.addBot('Steve');
+  const big = t.addBot('Big Steve');
+  const owned = [steve, big];
+  assert.deepEqual(t.app.parseWalk(owned, 'forward 10'), { target: null, direction: 'forward', blocks: 10 });
+  assert.equal(t.app.parseWalk(owned, 'Steve forward 10').target, steve);
+  const parsed = t.app.parseWalk(owned, 'big steve left 3');
+  assert.equal(parsed.target, big);
+  assert.equal(parsed.direction, 'left');
+  assert.equal(parsed.blocks, 3);
+  assert.equal(t.app.parseWalk(owned, 'Steve').target, null); // no direction: usage reply
+  t.cleanup();
+});

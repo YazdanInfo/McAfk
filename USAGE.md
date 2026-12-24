@@ -32,11 +32,12 @@ Commands, forwarding, settings, limits and scaling for McAfk. Setup lives in the
 
 Moves your bot in a given direction.
 
-**Usage:** `/walk [direction] [distance]`
+**Usage:** `/walk [direction] [distance]` (all your online bots), or `/walk [bot] [direction] [distance]` (one bot)
 
 **Example:**
 ```
 /walk forward 2
+/walk Steve forward 2
 ```
 
 **Response:**
