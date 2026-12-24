@@ -319,7 +319,8 @@ const scheduleTick = (hour = new Date().getHours()) => {
       continue;
     }
     info.userStopped = false; // a manual Disconnect only holds until this window ends
-    const waitingToRetry = info.status === 'offline' && Boolean(info.reconnectTimer);
+    info.userStoppedAt = null;
+    const waitingToRetry = (info.status === 'offline' || info.status === 'error') && Boolean(info.reconnectTimer);
     if (info.status === 'online' || info.status === 'connecting' || waitingToRetry) {
       info.autoReconnect = false;
       destroyBot(info);

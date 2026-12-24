@@ -172,7 +172,7 @@ bot.on('callback_query:data', async ctx => {
         new InlineKeyboard().text('📋 My Bots', 'list_bots').text('⬅️ Main Menu', 'main_menu'));
       return answer('🚧 Bot limit reached');
     }
-    chatStates.set(chatId, { action: 'awaiting_bot_info' });
+    chatStates.set(chatId, { action: 'awaiting_bot_info', userId }); // tied to the user who tapped, like awaiting_value
     await edit(
       `🔌 <b>Add a Bot</b>\n\n` +
       `Send connection details in chat:\n` +
@@ -303,6 +303,7 @@ bot.on('callback_query:data', async ctx => {
     info.autoReconnect = false;
     info.resumePending = false;
     info.userStopped = true; // the schedule loop leaves it alone until the next window (or a Reconnect)
+    info.userStoppedAt = Date.now(); // persisted, so a restart inside the same window keeps holding
     destroyBot(info);
     info.status = 'offline';
     info.connectedAt = null;
@@ -418,6 +419,7 @@ bot.on('message:text', async ctx => {
   }
 
   if (state.action !== 'awaiting_bot_info') return;
+  if (state.userId !== ctx.from?.id) return; // someone else in the group: not their prompt, keep waiting for the owner
   chatStates.delete(chatId);
 
   const parts = text.split(/\s+/).filter(Boolean);
@@ -460,7 +462,7 @@ bot.on('message:text', async ctx => {
     });
   }
 
-  const hostCheck = await checkHostAllowed(host);
+  const hostCheck = await checkHostAllowed(host, port);
   if (!hostCheck.ok) {
     return ctx.reply(hostCheck.reason === 'private'
       ? '❌ That address is private (this machine, a local network or a link-local address). The owner can allow such servers with MC_ALLOW_PRIVATE_HOSTS=1.'
@@ -521,7 +523,7 @@ bot.on('message:text', async ctx => {
     tickTimer: null,
   };
   const carriedAutos = [...(existing?.autos?.values() || [])];
-  if (existing) stopAutos(existing);
+  if (existing) { stopAutos(existing); destroyBot(existing); } // cancel its reconnect timer, or it fires into the new bot and kicks it
   mcBots.set(id, info);
   restoreAutos(info, carriedAutos);
 

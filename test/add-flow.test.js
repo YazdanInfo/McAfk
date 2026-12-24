@@ -11,7 +11,10 @@ const { loadApp } = require('./helpers');
 // checkHostAllowed then correctly refuses — failing these tests for a reason that has nothing
 // to do with limits or ownership. Stub it to a known public address so they're deterministic
 // regardless of network. (Same pattern as test/hosts.test.js.)
-const stubPublicDns = app => { app.hostResolver.lookupAll = async () => ['93.184.216.34']; };
+const stubPublicDns = app => {
+  app.hostResolver.lookupAll = async () => ['93.184.216.34'];
+  app.hostResolver.resolveSrv = async () => { throw Object.assign(new Error('nx'), { code: 'ENOTFOUND' }); };
+};
 
 describe('adding a bot respects the limits', () => {
   let t;
@@ -98,7 +101,7 @@ describe('adding over someone else\'s bot', () => {
       settings: { aiPersona: 'secret persona', viewDistance: 9 } });
     theirs.autoReplies.push({ trigger: 'hi', response: 'hello', cooldownSec: 5, lastFiredAt: 0 });
     const handler = t.app.bot.handlers.find(([name]) => name === 'message:text')[1];
-    t.app.chatStates.set(700, { action: 'awaiting_bot_info' });
+    t.app.chatStates.set(700, { action: 'awaiting_bot_info', userId: 7 });
     await handler({
       chat: { id: 700, type: 'private' }, from: { id: 7, username: 'u' }, message: { text: 'Steve mc.example.com 25565' },
       reply: async text => { replies.push(text); return { message_id: 1 }; },
@@ -110,5 +113,51 @@ describe('adding over someone else\'s bot', () => {
     assert.equal(kept.settings.aiPersona, 'secret persona');
     assert.equal(kept.autoReplies.length, 1);
     assert.equal(t.created.length, 0, 'nothing was started');
+  });
+});
+describe('add prompt ownership and re-adding', () => {
+  let t;
+  const replies = [];
+  beforeEach(() => {
+    replies.length = 0;
+    mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.UTC(2026, 9, 3, 12, 0, 0) });
+  });
+  afterEach(() => { t?.cleanup(); mock.timers.reset(); });
+
+  const handler = filter => t.app.bot.handlers.find(([name]) => name === filter)[1];
+  const press = (data, from = { id: 7, username: 'u' }) => handler('callback_query:data')({
+    chat: { id: -100, type: 'group' }, from,
+    callbackQuery: { data, message: { message_id: 5 } },
+    answerCallbackQuery: async () => {},
+    editMessageText: async () => ({}),
+  });
+  const type = (text, from = { id: 7, username: 'u' }) => handler('message:text')({
+    chat: { id: -100, type: 'group' }, from,
+    message: { text },
+    reply: async message => { replies.push(message); return { message_id: 9 }; },
+  });
+
+  test('another group member cannot answer the Add a Bot prompt', async () => {
+    t = loadApp({ MAX_BOTS_PER_USER: '2' });
+    stubPublicDns(t.app);
+    await press('add_bot');
+    await type('Steve mc.example.com 25565', { id: 8, username: 'other' });
+    assert.equal(t.app.mcBots.size, 0, 'not taken as the answer');
+    assert.ok(t.app.chatStates.has(-100), 'prompt still waiting for its owner');
+    await type('Steve mc.example.com 25565');
+    assert.equal(t.app.mcBots.size, 1, 'owner answer works');
+  });
+
+  test('re-adding an offline bot cancels its old reconnect timer', async () => {
+    t = loadApp({ MAX_BOTS_PER_USER: '2' });
+    stubPublicDns(t.app);
+    const old = t.addBot('Steve', { host: 'mc.example.com', chatId: -100 });
+    old.status = 'offline';
+    old.autoReconnect = true;
+    old.reconnectTimer = setTimeout(() => {}, 30_000);
+    await press('add_bot');
+    await type('Steve mc.example.com 25565');
+    assert.equal(old.reconnectTimer, null, 'old timer cancelled, cannot kick the new bot');
+    assert.notEqual(t.app.mcBots.get(old.id), old, 'replaced by the new record');
   });
 });

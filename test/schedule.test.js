@@ -95,3 +95,23 @@ describe('schedule loop', () => {
     assert.equal(info.status, 'offline');
   });
 });
+
+describe('schedule loop: error state', () => {
+  let t;
+  beforeEach(() => {
+    t = loadApp();
+    mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: Date.UTC(2026, 9, 3, 12, 0, 0) });
+  });
+  afterEach(() => { t.cleanup(); mock.timers.reset(); });
+
+  test('closing the window also stops an error-state bot with a retry pending', () => {
+    const info = t.addBot('A', { settings: { schedule: { start: 22, end: 6 } } });
+    info.status = 'error'; // e.g. was online, errored, scheduleReconnect armed a timer
+    info.autoReconnect = true;
+    info.reconnectTimer = setTimeout(() => {}, 30_000);
+    t.app.scheduleTick(OUTSIDE);
+    assert.equal(info.status, 'offline');
+    assert.equal(info.autoReconnect, false);
+    assert.equal(info.reconnectTimer, null, 'retry timer cancelled, no off-hours join');
+  });
+});
