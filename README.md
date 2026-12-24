@@ -157,6 +157,7 @@ You should see:
 
 **Use at your own risk.**
 
+- Anti-cheats may flag the idle randomizer's random movement. It is off by default; leave it off on servers with anti-cheat.
 - Do not use this on servers you don't own or have permission to test on.
 - Using this may violate a server's Terms of Service and risk a ban. Check the relevant TOS before using.
 

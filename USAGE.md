@@ -70,7 +70,7 @@ Steps = blocks (0.1–100), seconds = 5–86400. Offline bots skip runs until re
 - 🍗 **Auto-eat** - eats food from inventory when hungry.
 - 💀 **Auto-respawn** - respawns automatically on death.
 - ❤️ **Health alerts** - one Telegram message per damage episode, edited in place as you take more hits, plus a separate death message with the cause when detectable.
-- 🎲 **Idle randomizer** - small random look/jump/sneak every so often, so the bot looks less like a script.
+- 🎲 **Idle randomizer** - small random look/jump/sneak every so often, so the bot looks less like a script. Off by default: anti-cheats may flag the random movement instead.
 - 🛏 **Auto-sleep** - finds and uses a nearby bed at night.
 
 All default to on except auto-sleep.
